@@ -1,450 +1,846 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panda Escape - Profeka Games</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            font-weight: 700;
-            touch-action: manipulation;
-            background-color: #0e7490; /* Azul marino para el mar */
-            color: #f5f5f4; /* Texto claro para contraste */
-        }
-        .hex polygon {
-            stroke: #4d7c0f; /* lime-700 */
-            stroke-width: 2.5;
-            transition: all 0.2s ease-in-out;
-        }
-        .hex:not(.fence):not(.panda):hover polygon {
-            fill: #a3e635; /* lime-400 */
-            transform: scale(0.98);
-            transform-origin: center;
-        }
-        .hex.fence {
-            cursor: not-allowed;
-        }
-        .stump {
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
-            transform: scale(0.8);
-            transform-origin: bottom;
-        }
-        .hex.fence .stump {
-            opacity: 1;
-            transform: scale(1);
-        }
-        .hex.panda polygon {
-            fill: #bef264; /* lime-300 */
-        }
-        #panda-svg {
-            position: absolute;
-            width: 50px;
-            height: 50px;
-            transform: translate(-50%, -60%);
-            transition: left 0.4s ease-in-out, top 0.4s ease-in-out;
-            pointer-events: none;
-            user-select: none;
-            z-index: 10;
-            filter: drop-shadow(0 4px 3px rgba(0,0,0,0.3));
-        }
-        @keyframes panda-jump {
-            0% { transform: translate(-50%, -60%) scale(1); }
-            50% { transform: translate(-50%, -100%) scale(1.1); }
-            100% { transform: translate(-50%, -60%) scale(1); }
-        }
-        .jumping {
-            animation: panda-jump 0.4s ease-in-out;
-        }
-        .modal-container {
-            transition: opacity 0.3s ease-in-out;
-        }
-        .game-board-bg {
-            fill: #65a30d; /* lime-600 */
-            filter: url(#drop-shadow);
-        }
-
-        /* --- Estilo Neubrutalista Adaptado --- */
-        .btn {
-            border: 3px solid #111;
-            box-shadow: 4px 4px 0 #111;
-            font-weight: 900;
-            transition: all 0.1s ease-in-out;
-        }
-        .btn:hover {
-            background-color: #c4b5fd;
-        }
-        .btn:active {
-            transform: translate(4px, 4px);
-            box-shadow: 0px 0px 0 #111;
-        }
-        .btn:disabled {
-            background-color: #e5e7eb;
-            color: #9ca3af;
-            cursor: not-allowed;
-            box-shadow: none;
-            transform: none;
-        }
-        .neubrutalist-panel {
-            background-color: white;
-            border: 3px solid #111;
-            box-shadow: 6px 6px 0 #111;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panda Escape - Profeka Games</title>
+<style id="neo-base">
+/* ================= TOKENS ================= */
+:root{
+  --ink:#111;            /* texto y bordes */
+  --paper:#fff7e0;       /* fondo de página */
+  --white:#fff;
+  --yellow:#ffe14d;      /* acento principal / cabeceras */
+  --orange:#ff8a3d;      /* acción principal */
+  --cyan:#6ee7f9;        /* acción secundaria / info */
+  --lime:#a3e635;        /* correcto / éxito */
+  --pink:#ff7ab8;        /* error / peligro */
+  --violet:#c4b5fd;      /* extra / reto */
+  --muted:#555;
+  --bw:3px;              /* grosor de borde */
+  --shadow:6px 6px 0 var(--ink);
+  --shadow-sm:4px 4px 0 var(--ink);
+  --font:'Trebuchet MS','Segoe UI',system-ui,-apple-system,Arial,sans-serif;
+  --mono:ui-monospace,'Cascadia Code','SFMono-Regular',Consolas,'Courier New',monospace;
+}
+/* ================= BASE ================= */
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);color:var(--ink);background:var(--paper);
+  background-image:radial-gradient(#11111122 1px,transparent 1px);background-size:18px 18px;
+  line-height:1.5;min-height:100vh}
+h1,h2,h3,h4{font-weight:900;text-transform:uppercase;letter-spacing:-.4px;line-height:1.15}
+h1{font-size:clamp(1.5rem,4vw,2.2rem)} h2{font-size:clamp(1.25rem,3vw,1.6rem)} h3{font-size:1.1rem}
+p{margin:.5em 0} a{color:var(--ink);font-weight:800;text-decoration-thickness:3px;text-underline-offset:3px}
+a:hover{background:var(--yellow)}
+code,.mono{font-family:var(--mono)}
+code{overflow-wrap:anywhere;background:var(--white);border:2px solid var(--ink);padding:0 5px;font-size:.9em}
+:focus-visible{outline:4px solid var(--violet);outline-offset:2px}
+.hidden{display:none!important}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)} .grid>*{min-width:0} .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+/* ================= CABECERA ================= */
+.topbar{background:var(--yellow);border-bottom:4px solid var(--ink);padding:14px 20px}
+.topbar .inner{max-width:1100px;margin:0 auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.logo{width:48px;height:48px;background:var(--white);border:var(--bw) solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font-size:1.6rem}
+.topbar .sub{font-size:.85rem;font-weight:700}
+/* ================= TARJETAS ================= */
+.card{background:var(--white);border:var(--bw) solid var(--ink);box-shadow:var(--shadow);padding:18px}
+.card>h2,.card>h3{margin-bottom:10px}
+.card.yellow{background:var(--yellow)} .card.cyan{background:var(--cyan)} .card.pink{background:var(--pink)}
+.card.lime{background:var(--lime)} .card.violet{background:var(--violet)} .card.ink{background:var(--ink);color:var(--white)}
+.card.flat{box-shadow:none}
+.card.ink code{color:var(--ink)}
+/* ================= BOTONES ================= */
+.btn{font:inherit;font-weight:900;text-transform:uppercase;letter-spacing:.3px;cursor:pointer;
+  background:var(--white);color:var(--ink);border:var(--bw) solid var(--ink);box-shadow:var(--shadow-sm);
+  padding:10px 18px;transition:transform .08s,box-shadow .08s;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+.btn:hover:not(:disabled){transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.btn:active:not(:disabled){transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.btn:disabled{background:#ddd;color:#777;box-shadow:none;cursor:not-allowed}
+.btn.primary{background:var(--orange)} .btn.secondary{background:var(--cyan)}
+.btn.success{background:var(--lime)} .btn.danger{background:var(--pink)} .btn.yellow{background:var(--yellow)}
+.btn.sm{padding:5px 10px;font-size:.8rem} .btn.lg{padding:14px 26px;font-size:1.1rem} .btn.block{width:100%}
+/* ================= ETIQUETAS / PÍLDORAS ================= */
+.pill{display:inline-flex;gap:6px;align-items:center;background:var(--white);border:var(--bw) solid var(--ink);
+  box-shadow:3px 3px 0 var(--ink);padding:3px 10px;font-weight:800;font-size:.85rem}
+.pill.yellow{background:var(--yellow)} .pill.lime{background:var(--lime)} .pill.pink{background:var(--pink)}
+.pill.cyan{background:var(--cyan)} .pill.violet{background:var(--violet)} .pill.orange{background:var(--orange)}
+.tag{display:inline-block;background:var(--yellow);border:var(--bw) solid var(--ink);padding:2px 10px;font-weight:900;font-size:.78rem;text-transform:uppercase;box-shadow:3px 3px 0 var(--ink)}
+/* ================= FORMULARIOS ================= */
+label{display:block;font-weight:800;margin-bottom:4px}
+.input,select.input,textarea.input{font:inherit;width:100%;background:var(--white);color:var(--ink);
+  border:var(--bw) solid var(--ink);padding:9px 12px;border-radius:0}
+.input:focus{outline:none;box-shadow:4px 4px 0 var(--orange)}
+textarea.input{min-height:90px;resize:vertical}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;cursor:pointer}
+.check input{appearance:none;width:24px;height:24px;border:var(--bw) solid var(--ink);background:var(--white);display:grid;place-content:center;cursor:pointer;flex:none}
+.check input:checked{background:var(--lime)} .check input:checked::after{content:"✓";font-weight:900;line-height:1}
+input[type=range]{width:100%;accent-color:var(--orange)}
+/* ================= PROGRESO ================= */
+.bar{height:24px;background:var(--white);border:var(--bw) solid var(--ink);position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--orange);border-right:var(--bw) solid var(--ink);width:0;transition:width .3s}
+/* ================= AVISOS ================= */
+.note{border:var(--bw) solid var(--ink);padding:10px 14px;font-weight:700;background:var(--cyan)}
+.note.ok{background:var(--lime)} .note.warn{background:var(--yellow)} .note.error{background:var(--pink)} .note.info{background:var(--cyan)}
+/* ================= PASOS (stepper) ================= */
+.steps{display:flex;gap:6px;flex-wrap:wrap;background:var(--white);border-bottom:4px solid var(--ink);padding:10px 20px}
+.step{display:flex;gap:8px;align-items:center;padding:4px 10px;font-weight:800;font-size:.9rem;color:var(--muted)}
+.step b{display:grid;place-items:center;width:28px;height:28px;border:var(--bw) solid var(--ink);background:var(--white);color:var(--ink)}
+.step.active{color:var(--ink);background:#fff3cc} .step.active b{background:var(--orange);box-shadow:3px 3px 0 var(--ink)}
+.step.done b{background:var(--lime)}
+/* ================= PESTAÑAS ================= */
+.tabs{display:flex;gap:0;flex-wrap:wrap;border-bottom:var(--bw) solid var(--ink)}
+.tab{font:inherit;font-weight:900;text-transform:uppercase;background:var(--white);border:var(--bw) solid var(--ink);border-bottom:0;margin-right:-3px;padding:8px 16px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--yellow)}
+.tabpanel{background:var(--white);border:var(--bw) solid var(--ink);border-top:0;padding:16px}
+/* ================= OPCIONES (tipo test) ================= */
+.opt{display:block;width:100%;text-align:left;font:inherit;font-weight:600;background:var(--white);color:var(--ink);
+  border:var(--bw) solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px 14px;margin-bottom:10px;cursor:pointer}
+.opt:hover:not(:disabled){background:var(--yellow)} .opt.good{background:var(--lime)} .opt.bad{background:var(--pink)}
+.opt:disabled{cursor:default}
+/* ================= TABLA ================= */
+table.t{width:100%;border-collapse:collapse;background:var(--white);border:var(--bw) solid var(--ink)}
+.t th{background:var(--yellow);text-transform:uppercase;text-align:left;font-weight:900}
+.t th,.t td{border:2px solid var(--ink);padding:8px 10px}
+.t tr:nth-child(even) td{background:#fffaf0}
+.scroll-x{overflow-x:auto}
+/* ================= TERMINAL / CÓDIGO ================= */
+.term{background:#0b0b0b;color:#e5e5e5;font-family:var(--mono);font-size:.9rem;border:var(--bw) solid var(--ink);box-shadow:var(--shadow-sm);padding:12px 14px;white-space:pre-wrap;overflow-x:auto}
+.term .p{color:var(--lime)} .term .e{color:var(--pink)}
+/* ================= VENTANA FALSA (para simulaciones) ================= */
+.win{background:var(--white);border:var(--bw) solid var(--ink);box-shadow:var(--shadow)}
+.win>.bar-title{background:var(--ink);color:var(--white);padding:5px 10px;font-weight:800;font-size:.85rem;display:flex;gap:6px;align-items:center}
+.win>.bar-title i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid var(--white)}
+.win>.body{padding:14px}
+/* ================= MODAL ================= */
+.modal-back{position:fixed;inset:0;background:rgba(17,17,17,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:var(--white);border:4px solid var(--ink);box-shadow:10px 10px 0 var(--ink);padding:22px;max-width:620px;width:100%;max-height:92vh;overflow:auto}
+/* ================= TÉRMINO (glosario) ================= */
+.term-w{background:var(--yellow);border-bottom:2px solid var(--ink);cursor:help;font-weight:700}
+/* ================= TOAST ================= */
+#toast{position:fixed;right:16px;bottom:16px;background:var(--lime);border:var(--bw) solid var(--ink);box-shadow:var(--shadow-sm);padding:10px 16px;font-weight:900;z-index:60}
+/* ================= IMPRESIÓN ================= */
+@media print{body{background:#fff}.topbar,.steps,.btn,.no-print{display:none!important}.card{box-shadow:none}}
+@media (max-width:600px){.card{padding:14px}.topbar{padding:12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+/* ===== Panda Escape: estilos propios ===== */
+.game{max-width:820px}
+.topbar h1{line-height:1}
+.hud .tag{font-size:.9rem}
+.btn.on{background:var(--yellow)}
+.stage{padding:0;overflow:hidden;background:var(--cyan);position:relative}
+#board{display:block;width:100%;height:auto;max-height:72vh;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.cell{fill:var(--lime);stroke:var(--ink);stroke-width:3;stroke-linejoin:round;cursor:pointer;transition:fill .12s}
+.cell.edge{fill:#d9f99d}
+.cell.zone{fill:var(--violet)}
+#board:not(.busy) .cell.free:hover{fill:var(--yellow)}
+.cell.blocked,.cell.pcell,#board.busy .cell{cursor:default}
+.wave{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;opacity:.85;animation:wave 3.2s ease-in-out infinite alternate}
+@keyframes wave{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+.paw{fill:var(--ink);opacity:.45;pointer-events:none}
+.stars{display:flex;gap:14px;justify-content:center;margin:14px 0 8px}
+.star{width:70px;height:70px;display:grid;place-items:center;font-size:2.6rem;line-height:1;background:var(--white);border:var(--bw) solid var(--ink);box-shadow:var(--shadow-sm);color:#bbb}
+.star.on{background:var(--yellow);color:var(--ink);animation:stamp .32s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stamp{0%{transform:scale(2.2) rotate(-18deg);opacity:0}100%{transform:none;opacity:1}}
+.crit{list-style:none;padding:0;margin:10px 0 16px;display:grid;gap:6px;font-weight:700}
+.modal h2{margin-bottom:6px}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:12px;margin:14px 0}
+.lvgrid .btn{flex-direction:column;gap:2px;padding:10px 6px;font-size:1.3rem}
+.lvgrid .btn small{font-size:.8rem;letter-spacing:1px}
+.lvgrid .btn.cur{background:var(--yellow)}
+.rules{display:grid;gap:6px}
+.rules p{margin:0}
+@media (max-width:600px){.hud .btn .lbl{display:none}}
+@media (prefers-reduced-motion:reduce){.wave,.star.on{animation:none}}
+</style>
 </head>
-<body class="flex flex-col items-center justify-center min-h-screen p-4 overflow-hidden">
+<body>
 
-    <div class="relative w-full max-w-2xl text-center mb-4 z-10">
-        <a href="index.html" title="Volver a la página principal" class="absolute top-0 left-0 btn bg-sky-300 p-3 m-2 lg:m-0 z-20">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"></path></svg>
-        </a>
-        <h1 class="text-6xl font-black text-white">Panda Escape</h1>
-        <div class="flex justify-center items-center gap-4 mt-4">
-            <p id="level-display" class="text-2xl font-black"></p>
-            <button id="undo-button" class="btn bg-sky-300 text-black py-2 px-4 text-lg">
-                Deshacer (5)
-            </button>
-            <button id="mute-button" class="btn bg-orange-300 text-black p-3 aspect-square">
-                <svg id="sound-on-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                <svg id="sound-off-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="hidden"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
-            </button>
-        </div>
+<header class="topbar">
+  <div class="inner">
+    <a class="btn sm" href="index.html" title="Volver a los juegos">◀ Juegos</a>
+    <div class="logo">🐼</div>
+    <div>
+      <h1>Panda Escape</h1>
+      <div class="sub">Clava postes y no dejes que el panda llegue al mar</div>
     </div>
+    <div class="spacer"></div>
+    <span class="pill" id="starTotal" title="Estrellas conseguidas">⭐ 0</span>
+    <span class="pill" id="bestPill" title="Nivel más alto desbloqueado">🏆 Nivel 1</span>
+  </div>
+</header>
 
-    <div id="game-container" class="relative flex items-center justify-center w-full max-w-md aspect-square z-10">
-        <svg id="hex-grid" class="w-full h-full overflow-visible"></svg>
-        <div id="panda-container">
-            <svg id="panda-svg" viewBox="0 0 100 100">
-                <g>
-                    <circle cx="20" cy="20" r="12" fill="#111"/>
-                    <circle cx="80" cy="20" r="12" fill="#111"/>
-                    <ellipse cx="35" cy="45" rx="14" ry="18" fill="#111" transform="rotate(-20 35 45)"/>
-                    <ellipse cx="65" cy="45" rx="14" ry="18" fill="#111" transform="rotate(20 65 45)"/>
-                    <circle cx="50" cy="50" r="35" fill="white" stroke="#111" stroke-width="3"/>
-                    <circle cx="38" cy="48" r="4" fill="white"/>
-                    <circle cx="62" cy="48" r="4" fill="white"/>
-                    <circle cx="50" cy="60" r="5" fill="#111"/>
-                </g>
-            </svg>
-        </div>
-    </div>
+<main class="wrap grid game">
+  <div class="row hud">
+    <span class="tag" id="lvlTag">Nivel 1</span>
+    <span class="pill" id="movesPill">🪵 Postes 0 · par 0</span>
+    <span class="pill violet hidden" id="trapPill">🔒 Atrapado</span>
+    <div class="spacer"></div>
+    <button class="btn sm secondary" id="undoBtn" title="Deshacer el último poste">↩ <span class="lbl">Deshacer</span> <span id="undoN">3</span></button>
+    <button class="btn sm" id="routeBtn" title="Mostrar la ruta más corta del panda">👣 <span class="lbl">Ruta</span></button>
+    <button class="btn sm" id="levelsBtn" title="Elegir nivel">🗺 <span class="lbl">Niveles</span></button>
+    <button class="btn sm" id="muteBtn" title="Sonido">🔊</button>
+  </div>
 
-    <!-- Modal for game over -->
-    <div id="modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center opacity-0 pointer-events-none modal-container z-50 p-4">
-        <div class="neubrutalist-panel bg-white text-black p-8 text-center w-full max-w-sm">
-            <h2 id="modal-title" class="text-3xl font-black mb-4"></h2>
-            <p id="modal-text" class="text-gray-800 mb-6"></p>
-            <button id="reset-button" class="btn bg-amber-300 text-black py-3 px-6 text-lg">
-                Jugar de Nuevo
-            </button>
-        </div>
-    </div>
-
-    <svg width="0" height="0" style="position:absolute;">
-        <defs>
-            <filter id="drop-shadow" x="-50%" y="-50%" width="200%" height="200%">
-                <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#111" flood-opacity="0.4"/>
-            </filter>
-        </defs>
+  <div class="card stage">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-300 -300 600 600" aria-label="Isla hexagonal">
+      <defs>
+        <clipPath id="above"><rect x="-2000" y="-3000" width="4000" height="3000"/></clipPath>
+      </defs>
+      <g id="world">
+        <g id="lSea"></g>
+        <g id="lShadow"></g>
+        <g id="lBorder"></g>
+        <g id="lSand"></g>
+        <g id="lCells"></g>
+        <g id="lMarks"></g>
+        <g id="lObjects"></g>
+        <g id="lFx"></g>
+      </g>
     </svg>
+  </div>
 
-    <script>
-        // --- El resto del script del juego del panda va aquí ---
-        const GRID_SIZE = 4;
-        const svgNS = "http://www.w3.org/2000/svg";
-        const svg = document.getElementById('hex-grid');
-        const pandaContainer = document.getElementById('panda-container');
-        const gameContainer = document.getElementById('game-container');
-        const modal = document.getElementById('modal');
-        const modalTitle = document.getElementById('modal-title');
-        const modalText = document.getElementById('modal-text');
-        const resetButton = document.getElementById('reset-button');
-        const levelDisplay = document.getElementById('level-display');
-        const undoButton = document.getElementById('undo-button');
-        const muteButton = document.getElementById('mute-button');
-        const soundOnIcon = document.getElementById('sound-on-icon');
-        const soundOffIcon = document.getElementById('sound-off-icon');
+  <div class="note info" id="note">💡 Pulsa una casilla para clavar un poste. Después, el panda salta una casilla hacia la orilla.</div>
 
-        let hexSize;
-        let gridState = new Map();
-        let pandaPos = { q: 0, r: 0 };
-        let gameOver = false;
-        let currentLevel = 1;
-        let moveHistory = [];
-        let undosLeft = 5;
-        let sounds = {};
+  <div class="card flat rules">
+    <h3>Cómo se juega</h3>
+    <p>Por turnos: tú clavas <b>un poste</b> y el panda da <b>un salto</b>. Si llega a una casilla de la orilla (verde claro), salta al mar y se escapa.</p>
+    <p>Cuando ya no tiene camino al mar queda <b>atrapado</b> (su zona se pinta de lila). Para ganar tienes que rodearlo del todo.</p>
+    <p>⭐ Atrápalo · ⭐ Usa como mucho los postes del <b>par</b> · ⭐ No uses <b>deshacer</b></p>
+  </div>
+</main>
 
-        function setupSounds() {
-            sounds.place = new Tone.MembraneSynth({ octaves: 4, pitchDecay: 0.1, volume: -10 }).toDestination();
-            sounds.jump = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.3, release: 0.1 }, volume: -10 }).toDestination();
-            sounds.win = new Tone.PolySynth(Tone.Synth, { volume: -10 }).toDestination();
-            sounds.lose = new Tone.PolySynth(Tone.Synth, { volume: -10 }).toDestination();
-            sounds.undo = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.1 }, volume: -15 }).toDestination();
-        }
+<div class="modal-back hidden" id="modalBack"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 
-        function playSound(soundName) {
-            if (Tone.context.state !== 'running') return;
-            const now = Tone.now();
-            switch(soundName) {
-                // FIX: Added Tone.now() to prevent timing errors
-                case 'place': sounds.place.triggerAttackRelease("C2", "8n", now); break;
-                case 'jump': sounds.jump.triggerAttackRelease("G4", "16n", now); break;
-                case 'win': sounds.win.triggerAttackRelease(["C4", "E4", "G4", "C5"], "8n", now); break;
-                case 'lose': sounds.lose.triggerAttackRelease(["C4", "D#4", "G4"], "8n", now); break;
-                case 'undo': 
-                    sounds.undo.frequency.setValueAtTime("C5", now); 
-                    sounds.undo.frequency.rampTo("G4", now + 0.2); 
-                    sounds.undo.triggerAttackRelease("16n", now); 
-                    break;
-            }
-        }
-        
-        const axialDirections = [ { q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 } ];
-        function getAxialNeighbors(q, r) { return axialDirections.map(dir => ({ q: q + dir.q, r: r + dir.r })); }
-        
-        function axialToPixel(q, r) {
-            const originX = gameContainer.clientWidth / 2;
-            const originY = gameContainer.clientHeight / 2;
-            const x = originX + hexSize * (Math.sqrt(3) * q + Math.sqrt(3) / 2 * r);
-            const y = originY + hexSize * (3/2 * r);
-            return { x, y };
-        }
-        
-        function createHexagon(q, r) {
-            const center = axialToPixel(q, r);
-            const g = document.createElementNS(svgNS, 'g');
-            g.classList.add('hex');
-            g.dataset.q = q;
-            g.dataset.r = r;
+<script>
+/* =====================================================================
+   LÓGICA (sin DOM): tablero, IA del panda, generador de niveles
+   ===================================================================== */
+const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const key = (q,r) => q + ',' + r;
+const hexDist = (q,r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 
-            const polygon = document.createElementNS(svgNS, 'polygon');
-            const points = [];
-            for (let i = 0; i < 6; i++) {
-                const angle = Math.PI / 180 * (60 * i - 30);
-                points.push(`${center.x + hexSize * Math.cos(angle)},${center.y + hexSize * Math.sin(angle)}`);
-            }
-            polygon.setAttribute('points', points.join(' '));
-            polygon.setAttribute('fill', '#84cc16'); // lime-500
-            g.appendChild(polygon);
+function makeBoard(R){
+  const cells = new Map();
+  for (let q = -R; q <= R; q++)
+    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++)
+      cells.set(key(q,r), { q, r, k: key(q,r), edge: hexDist(q,r) === R, nb: [] });
+  for (const c of cells.values())
+    for (const [dq,dr] of DIRS){ const n = key(c.q+dq, c.r+dr); if (cells.has(n)) c.nb.push(n); }
+  return { R, cells };
+}
+const freeNb = (B, blocked, k) => B.cells.get(k).nb.filter(n => !blocked.has(n));
 
-            const stump = document.createElementNS(svgNS, 'g');
-            stump.classList.add('stump');
-            const trunk = document.createElementNS(svgNS, 'rect');
-            trunk.setAttribute('x', center.x - hexSize * 0.3);
-            trunk.setAttribute('y', center.y - hexSize * 0.25);
-            trunk.setAttribute('width', hexSize * 0.6);
-            trunk.setAttribute('height', hexSize * 0.5);
-            trunk.setAttribute('fill', '#78350f'); // amber-900
-            trunk.setAttribute('rx', 2);
-            const top = document.createElementNS(svgNS, 'ellipse');
-            top.setAttribute('cx', center.x);
-            top.setAttribute('cy', center.y - hexSize * 0.25);
-            top.setAttribute('rx', hexSize * 0.3);
-            top.setAttribute('ry', hexSize * 0.15);
-            top.setAttribute('fill', '#fcd34d'); // amber-300
-            top.setAttribute('stroke', '#b45309'); // amber-700
-            top.setAttribute('stroke-width', 1.5);
-            stump.appendChild(trunk);
-            stump.appendChild(top);
-            g.appendChild(stump);
+// Distancia de cada casilla libre al mar (BFS desde todas las casillas de orilla)
+function distMap(B, blocked){
+  const d = new Map(), order = [];
+  for (const c of B.cells.values()) if (c.edge && !blocked.has(c.k)){ d.set(c.k, 0); order.push(c.k); }
+  for (let i = 0; i < order.length; i++){
+    const k = order[i], dk = d.get(k);
+    for (const n of B.cells.get(k).nb) if (!blocked.has(n) && !d.has(n)){ d.set(n, dk + 1); order.push(n); }
+  }
+  return { d, order };
+}
+// Número de caminos más cortos hasta el mar (cuantos más, más difícil cortarle el paso)
+function pathCounts(B, dm){
+  const pc = new Map();
+  for (const k of dm.order){
+    const dk = dm.d.get(k);
+    if (dk === 0){ pc.set(k, 1); continue; }
+    let s = 0;
+    for (const n of B.cells.get(k).nb) if (dm.d.get(n) === dk - 1) s += pc.get(n);
+    pc.set(k, Math.min(s, 1e9));
+  }
+  return pc;
+}
+function regionOf(B, blocked, k){
+  const seen = new Set([k]), st = [k];
+  while (st.length){ const c = st.pop(); for (const n of B.cells.get(c).nb) if (!blocked.has(n) && !seen.has(n)){ seen.add(n); st.push(n); } }
+  return seen;
+}
+const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length)];
 
-            g.addEventListener('click', onHexClick);
-            return g;
-        }
+// Decide el salto del panda. Devuelve null si está rodeado.
+function pandaChoose(B, blocked, pos, ai, rnd){
+  const F = freeNb(B, blocked, pos);
+  if (!F.length) return null;
+  const dm = distMap(B, blocked);
+  if (!dm.d.has(pos)){
+    // Atrapado: busca la casilla con más espacio libre alrededor
+    let best = -1, cand = [];
+    for (const n of F){ const v = freeNb(B, blocked, n).length; if (v > best){ best = v; cand = [n]; } else if (v === best) cand.push(n); }
+    return { k: pick(cand, rnd), trapped: true };
+  }
+  const dp = dm.d.get(pos);
+  if (ai.wander && rnd() < ai.wander){
+    const ok = F.filter(n => dm.d.has(n) && dm.d.get(n) <= dp);
+    if (ok.length) return { k: pick(ok, rnd), trapped: false };
+  }
+  let cand = F.filter(n => dm.d.get(n) === dp - 1);
+  if (ai.smart){
+    const pc = pathCounts(B, dm);
+    const m = Math.max(...cand.map(n => pc.get(n)));
+    cand = cand.filter(n => pc.get(n) === m);
+  }
+  return { k: pick(cand, rnd), trapped: false };
+}
 
-        function initGame() {
-            gameOver = false;
-            gridState.clear();
-            svg.innerHTML = '';
-            levelDisplay.textContent = `Nivel: ${currentLevel}`;
-            
-            moveHistory = [];
-            undosLeft = 5;
-            updateUndoButton();
+// Jugador "de prueba" para comprobar que cada tablero se puede ganar
+function greedyFence(B, blocked, pos){
+  const dm0 = distMap(B, blocked);
+  let best = null, bv = -Infinity;
+  if (!dm0.d.has(pos)){
+    for (const c of freeNb(B, blocked, pos)){
+      blocked.add(c);
+      const v = -regionOf(B, blocked, pos).size * 10 - freeNb(B, blocked, pos).length;
+      blocked.delete(c);
+      if (v > bv){ bv = v; best = c; }
+    }
+    return best;
+  }
+  const dp = dm0.d.get(pos);
+  for (const [c, dc] of dm0.d){
+    if (c === pos || dc > dp) continue;
+    blocked.add(c);
+    const dm = distMap(B, blocked);
+    let v;
+    if (!dm.d.has(pos)) v = 1e7 - regionOf(B, blocked, pos).size;
+    else v = dm.d.get(pos) * 1000 - Math.min(pathCounts(B, dm).get(pos), 999);
+    blocked.delete(c);
+    if (v > bv){ bv = v; best = c; }
+  }
+  return best;
+}
+function seeded(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function simulate(B, fences, start, rnd = () => 0){
+  const blocked = new Set(fences); let pos = start, moves = 0;
+  while (moves < 90){
+    if (!freeNb(B, blocked, pos).length) return { win: true, moves };
+    const f = greedyFence(B, blocked, pos);
+    if (!f) return { win: false, moves };
+    blocked.add(f); moves++;
+    const ch = pandaChoose(B, blocked, pos, { smart: true }, rnd);
+    if (!ch) return { win: true, moves };
+    pos = ch.k;
+    if (B.cells.get(pos).edge) return { win: false, moves };
+  }
+  return { win: false, moves };
+}
 
-            const containerSize = Math.min(gameContainer.clientWidth, gameContainer.clientHeight);
-            hexSize = containerSize / ((GRID_SIZE * 2 + 1) * 1.8);
-            
-            const boardPoints = [];
-            const boardCenter = { x: containerSize / 2, y: containerSize / 2 };
-            const boardSize = hexSize * (GRID_SIZE + 0.7);
-            for (let i = 0; i < 6; i++) {
-                const angle = Math.PI / 180 * (60 * i - 30);
-                boardPoints.push(`${boardCenter.x + boardSize * Math.cos(angle)},${boardCenter.y + boardSize * Math.sin(angle)}`);
-            }
-            const boardBackground = document.createElementNS(svgNS, 'polygon');
-            boardBackground.setAttribute('points', boardPoints.join(' '));
-            boardBackground.classList.add('game-board-bg');
-            svg.appendChild(boardBackground);
+function levelCfg(L){
+  const R = L <= 4 ? 4 : 5;
+  const fences = L <= 4 ? [14, 12, 11, 10][L - 1] : Math.max(9, 17 - (L - 5));
+  return { R, fences, ai: { wander: Math.max(0, 0.36 - 0.12 * (L - 1)), smart: L >= 3 } };
+}
 
-            for (let q = -GRID_SIZE; q <= GRID_SIZE; q++) {
-                const r1 = Math.max(-GRID_SIZE, -q - GRID_SIZE);
-                const r2 = Math.min(GRID_SIZE, -q + GRID_SIZE);
-                for (let r = r1; r <= r2; r++) {
-                    const hexElement = createHexagon(q, r);
-                    svg.appendChild(hexElement);
-                    gridState.set(`${q},${r}`, { isFence: false, element: hexElement, q, r });
-                }
-            }
-            
-            pandaPos = { q: 0, r: 0 };
+// Genera un tablero que el jugador de prueba sabe ganar.
+// En niveles bajos elige el más corto; en altos, el que pide más postes.
+function genLayout(L){
+  const cfg = levelCfg(L), B = makeBoard(cfg.R), start = key(0,0);
+  const pool = [...B.cells.keys()].filter(k => k !== start);
+  let n = cfg.fences, winners = [], tries = 0;
+  const want = L <= 2 ? 1 : 3;
+  const t0 = Date.now();
+  while (winners.length < want){
+    tries++;
+    const arr = pool.slice(), fences = [];
+    for (let i = 0; i < n; i++) fences.push(arr.splice(Math.floor(Math.random() * arr.length), 1)[0]);
+    const bl = new Set(fences);
+    if (freeNb(B, bl, start).length >= 4 && distMap(B, bl).d.has(start)){
+      // el jugador de prueba tiene que ganar contra varios pandas (desempates distintos)
+      let ok = true, best = Infinity;
+      for (let v = 0; v < 4 && ok; v++){
+        const s = simulate(B, fences, start, v ? seeded(tries * 7 + v) : () => 0);
+        ok = s.win; best = Math.min(best, s.moves);
+      }
+      if (ok) winners.push({ fences, moves: best });
+    }
+    if (tries % 40 === 0 && !winners.length) n++;            // demasiado difícil: un poste más
+    if (Date.now() - t0 > 700 && winners.length) break;     // no hacer esperar
+  }
+  winners.sort((a,b) => a.moves - b.moves);
+  const w = L <= 3 ? winners[0] : winners[winners.length - 1];
+  return { L, R: cfg.R, fences: w.fences, par: w.moves + 2 };
+}
 
-            const initialFences = Math.max(8, Math.floor(GRID_SIZE * 4) - Math.floor(currentLevel * 1.5));
-            const allCoords = Array.from(gridState.values());
-            for (let i = 0; i < initialFences; i++) {
-                if (allCoords.length === 0) break;
-                const randomIndex = Math.floor(Math.random() * allCoords.length);
-                const coord = allCoords.splice(randomIndex, 1)[0];
-                if (coord.q === 0 && coord.r === 0) { i--; continue; }
-                coord.isFence = true;
-            }
-            
-            updateDisplay();
-            hideModal();
-        }
-        
-        function onHexClick(event) {
-            if (gameOver) return;
-            const g = event.currentTarget;
-            const key = `${g.dataset.q},${g.dataset.r}`;
-            const state = gridState.get(key);
-            if (!state || state.isFence || (pandaPos.q == g.dataset.q && pandaPos.r == g.dataset.r)) {
-                return;
-            }
+if (typeof module !== 'undefined') module.exports = { makeBoard, pandaChoose, simulate, genLayout, levelCfg, distMap, freeNb, key };
+</script>
 
-            const currentState = { pandaPos: { ...pandaPos }, fencePlaced: { q: state.q, r: state.r } };
-            moveHistory.push(currentState);
-            
-            state.isFence = true;
-            playSound('place');
-            updateDisplay();
-            updateUndoButton();
-            setTimeout(pandaTurn, 200);
-        }
+<script>
+/* =====================================================================
+   PRESENTACIÓN: dibujo, animaciones, sonido, interfaz
+   ===================================================================== */
+const S = 36, SQ3 = Math.sqrt(3), PS = 0.86;  // tamaño de casilla y escala del panda
+const NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+const svg = $('#board'), world = $('#world');
+const Ly = { sea: $('#lSea'), shadow: $('#lShadow'), border: $('#lBorder'), sand: $('#lSand'), cells: $('#lCells'), marks: $('#lMarks'), obj: $('#lObjects'), fx: $('#lFx') };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        function pandaTurn() {
-            if (gameOver) return;
-            const nextMove = findPathToExit();
-            if (nextMove) {
-                const pandaSVG = document.getElementById('panda-svg');
-                pandaSVG.classList.add('jumping');
-                playSound('jump');
-                pandaSVG.addEventListener('animationend', () => pandaSVG.classList.remove('jumping'), { once: true });
-                pandaPos.q = nextMove.q;
-                pandaPos.r = nextMove.r;
-                updateDisplay();
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; }
+const P = k => { const [q,r] = k.split(',').map(Number); return { x: S * SQ3 * (q + r / 2), y: S * 1.5 * r }; };
+function hexPts(x, y, s){ const p = []; for (let i = 0; i < 6; i++){ const a = Math.PI / 180 * (60 * i - 30); p.push((x + s * Math.cos(a)).toFixed(1) + ',' + (y + s * Math.sin(a)).toFixed(1)); } return p.join(' '); }
 
-                setTimeout(() => {
-                    if (isExit(pandaPos.q, pandaPos.r)) {
-                        gameOver = true;
-                        playSound('lose');
-                        showModal('¡El panda escapó!', `Reiniciando nivel ${currentLevel}.`, 'Volver a Intentar');
-                    }
-                }, 400);
+const ease = { lin: t => t, in: t => t * t, out: t => 1 - (1 - t) * (1 - t), io: t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2 };
+function tween(dur, fn, e = ease.io){
+  dur *= RM ? .35 : 1;
+  return new Promise(res => { const t0 = performance.now(); const f = now => { const t = Math.min(1, (now - t0) / dur); fn(e(t), t); t < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+}
+const wait = ms => new Promise(r => setTimeout(r, RM ? ms * .35 : ms));
 
-            } else {
-                gameOver = true;
-                playSound('win');
-                showModal('¡Nivel Superado!', `¡Felicidades! Prepárate para el nivel ${currentLevel + 1}.`, 'Siguiente Nivel');
-                currentLevel++;
-            }
-        }
-        
-        function isExit(q, r) { const distance = (Math.abs(q) + Math.abs(r) + Math.abs(-q - r)) / 2; return distance === GRID_SIZE; }
+/* ---------- Sonido (Web Audio, sin librerías) ---------- */
+const Snd = {
+  ctx: null, muted: false,
+  init(){ try{ if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); }catch(e){} },
+  tone(f0, f1, dur, type = 'sine', vol = .2, delay = 0){
+    if (this.muted || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .03);
+  },
+  noise(dur, freq, vol = .2, delay = 0, q = 1){
+    if (this.muted || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+    s.connect(f).connect(g).connect(c.destination); s.start(t);
+  },
+  thud(v = 1){ this.tone(150, 45, .18, 'sine', .4 * v); this.noise(.09, 450, .5 * v, 0, .8); },
+  knock(){ this.tone(220, 90, .09, 'triangle', .18); this.noise(.05, 1800, .25, 0, 1.5); },
+  whoosh(){ this.noise(.18, 900, .12, 0, .5); },
+  hop(){ this.tone(380, 760, .1, 'triangle', .12); },
+  splash(){ this.noise(.6, 1300, .5, 0, .5); this.tone(700, 180, .3, 'sine', .08); },
+  trapped(){ this.tone(660, null, .12, 'square', .05); this.tone(495, null, .2, 'square', .05, .14); },
+  win(){ [523, 659, 784, 1047].forEach((f, i) => this.tone(f, null, .2, 'triangle', .16, i * .1)); },
+  lose(){ [392, 330, 262].forEach((f, i) => this.tone(f, f * .96, .28, 'sawtooth', .05, i * .17)); },
+  star(i){ this.tone(784 * Math.pow(1.26, i), null, .25, 'triangle', .16); },
+  undo(){ this.tone(300, 900, .2, 'sine', .1); },
+  nope(){ this.tone(150, 120, .12, 'square', .05); }
+};
 
-        function findPathToExit() {
-            const queue = [{ q: pandaPos.q, r: pandaPos.r, path: [] }];
-            const visited = new Set([`${pandaPos.q},${pandaPos.r}`]);
-            while (queue.length > 0) {
-                const { q, r, path } = queue.shift();
-                if (isExit(q, r)) { return path[0]; }
-                for (const neighbor of getAxialNeighbors(q, r)) {
-                    const key = `${neighbor.q},${neighbor.r}`;
-                    const state = gridState.get(key);
-                    if (state && !state.isFence && !visited.has(key)) {
-                        visited.add(key);
-                        const newPath = [...path, neighbor];
-                        queue.push({ ...neighbor, path: newPath });
-                    }
-                }
-            }
-            return null;
-        }
-        
-        function updateDisplay() {
-            gridState.forEach((state) => {
-                state.element.classList.toggle('fence', state.isFence);
-                state.element.classList.remove('panda');
-            });
-            const pandaHex = gridState.get(`${pandaPos.q},${pandaPos.r}`);
-            if (pandaHex) pandaHex.element.classList.add('panda');
-            const center = axialToPixel(pandaPos.q, pandaPos.r);
-            const pandaSVG = document.getElementById('panda-svg');
-            pandaSVG.style.left = `${center.x}px`;
-            pandaSVG.style.top = `${center.y}px`;
-        }
-        
-        function undoMove() {
-            if (gameOver || undosLeft <= 0 || moveHistory.length === 0) return;
-            const lastMove = moveHistory.pop();
-            
-            const fenceState = gridState.get(`${lastMove.fencePlaced.q},${lastMove.fencePlaced.r}`);
-            if (fenceState) fenceState.isFence = false;
+/* ---------- Progreso guardado ---------- */
+const SAVE = 'pandaEscape.v1';
+let prog = { max: 1, cur: 1, stars: {}, muted: false, route: false };
+try { Object.assign(prog, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch(e){}
+const saveProg = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch(e){} };
+const totalStars = () => Object.values(prog.stars).reduce((a, b) => a + b, 0);
+Snd.muted = !!prog.muted;
 
-            pandaPos = lastMove.pandaPos;
-            
-            undosLeft--;
-            playSound('undo');
-            updateDisplay();
-            updateUndoButton();
-        }
+/* ---------- Estado de la partida ---------- */
+let B, layout, cfg, blocked, pos, moves, undosLeft, undosUsed, history, busy = false, over = false, trapped = false;
+const cellEls = new Map(), stakes = new Map();
 
-        function updateUndoButton() {
-            undoButton.textContent = `Deshacer (${undosLeft})`;
-            undoButton.disabled = undosLeft <= 0 || moveHistory.length === 0 || gameOver;
-        }
+/* ---------- Dibujo del tablero ---------- */
+function drawBoard(){
+  Object.values(Ly).forEach(l => l.innerHTML = '');
+  cellEls.clear(); stakes.clear();
+  const R = B.R, hw = S * SQ3 * (R + .5) + S * 1.6, hh = S * (1.5 * R + 1) + S * 2.2;
+  svg.setAttribute('viewBox', `${-hw} ${-hh} ${2 * hw} ${2 * hh}`);
+  // olas
+  const isle = S * SQ3 * (R + .9);
+  for (let i = 0, made = 0; i < 200 && made < 16; i++){
+    const x = (Math.random() * 2 - 1) * (hw - 20), y = (Math.random() * 2 - 1) * (hh - 15);
+    if (Math.hypot(x, y * 1.05) < isle + 8) continue;
+    el('path', { class: 'wave', d: `M${x - 12} ${y} q6 -6 12 0 t12 0`, style: `animation-delay:${-Math.random() * 3}s` }, Ly.sea); made++;
+  }
+  // isla: sombra dura, borde de tinta, arena
+  for (const c of B.cells.values()){
+    const { x, y } = P(c.k);
+    el('polygon', { points: hexPts(x + 8, y + 8, S + 12), fill: '#111' }, Ly.shadow);
+    el('polygon', { points: hexPts(x, y, S + 12), fill: '#111' }, Ly.border);
+    el('polygon', { points: hexPts(x, y, S + 8), fill: '#ffe9a8' }, Ly.sand);
+  }
+  // casillas
+  for (const c of B.cells.values()){
+    const { x, y } = P(c.k);
+    const p = el('polygon', { class: 'cell' + (c.edge ? ' edge' : ''), points: hexPts(x, y, S) }, Ly.cells);
+    p.addEventListener('click', () => onCell(c.k));
+    cellEls.set(c.k, p);
+  }
+}
+function sortObjects(){ [...Ly.obj.children].sort((a, b) => a._y - b._y).forEach(e => Ly.obj.appendChild(e)); }
 
-        function showModal(title, text, buttonText) {
-            modalTitle.textContent = title;
-            modalText.textContent = text;
-            resetButton.textContent = buttonText;
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-        }
+function refreshCells(){
+  const zone = trapped ? regionOf(B, blocked, pos) : null;
+  for (const [k, p] of cellEls){
+    const b = blocked.has(k), isP = k === pos;
+    p.classList.toggle('blocked', b);
+    p.classList.toggle('pcell', isP);
+    p.classList.toggle('free', !b && !isP);
+    p.classList.toggle('zone', !!zone && zone.has(k));
+  }
+}
 
-        function hideModal() { modal.classList.add('opacity-0', 'pointer-events-none'); }
-        
-        function toggleMute() {
-            Tone.Destination.mute = !Tone.Destination.mute;
-            soundOnIcon.classList.toggle('hidden');
-            soundOffIcon.classList.toggle('hidden');
-        }
+/* ---------- Efectos ---------- */
+function shake(m){
+  return tween(220, (e, t) => { const a = m * (1 - t); world.setAttribute('transform', t < 1 ? `translate(${(Math.random() * 2 - 1) * a},${(Math.random() * 2 - 1) * a})` : ''); }, ease.lin);
+}
+function dust(x, y, n = 7, size = 1){
+  for (let i = 0; i < n; i++){
+    const a = Math.PI * (i / (n - 1)) + (Math.random() - .5) * .4, side = Math.cos(a), r0 = (3 + Math.random() * 2.5) * size;
+    const c = el('circle', { cx: x, cy: y, r: r0, fill: '#fff7e0', stroke: '#111', 'stroke-width': 2 }, Ly.fx);
+    const dx = side * (18 + Math.random() * 14) * size, dy = -(4 + Math.random() * 10) * size;
+    tween(380 + Math.random() * 150, t => { c.setAttribute('cx', x + dx * t); c.setAttribute('cy', y + dy * t + 6 * t * t); c.setAttribute('r', Math.max(.1, r0 * (1 - t * .9))); c.setAttribute('opacity', 1 - t * t); }, ease.out).then(() => c.remove());
+  }
+}
+function ripple(x, y, delay = 0){
+  const r = el('ellipse', { cx: x, cy: y, rx: 6, ry: 2.4, fill: 'none', stroke: '#fff', 'stroke-width': 3.5, opacity: 0 }, Ly.fx);
+  wait(delay).then(() => tween(800, t => { r.setAttribute('rx', 6 + 34 * t); r.setAttribute('ry', 2.4 + 11 * t); r.setAttribute('opacity', 1 - t); }, ease.out)).then(() => r.remove());
+}
+function splash(x, y){
+  for (let i = 0; i < 9; i++){
+    const d = el('circle', { cx: x, cy: y, r: 3 + Math.random() * 2, fill: '#fff', stroke: '#111', 'stroke-width': 1.6 }, Ly.fx);
+    const vx = (Math.random() * 2 - 1) * 34, vy = -(30 + Math.random() * 30);
+    tween(520, t => { d.setAttribute('cx', x + vx * t); d.setAttribute('cy', y + vy * t + 70 * t * t); d.setAttribute('opacity', 1 - t * t); }, ease.lin).then(() => d.remove());
+  }
+  ripple(x, y); ripple(x, y, 180); ripple(x, y, 360);
+}
 
-        resetButton.addEventListener('click', initGame);
-        undoButton.addEventListener('click', undoMove);
-        muteButton.addEventListener('click', toggleMute);
+/* ---------- Postes ---------- */
+function makeStake(k){
+  const { x, y } = P(k);
+  const g = el('g', { class: 'stake', transform: `translate(${x},${y})` }, Ly.obj); g._y = y;
+  const sh = el('ellipse', { cx: 0, cy: 0, rx: 13, ry: 4.5, fill: '#111', opacity: 0 }, g);
+  const hole = el('ellipse', { cx: 0, cy: 0, rx: 10.5, ry: 4, fill: '#111', opacity: 0 }, g);
+  const clip = el('g', { 'clip-path': 'url(#above)' }, g);
+  const post = el('g', {}, clip);
+  el('rect', { x: -8, y: -50, width: 16, height: 66, fill: '#ff8a3d', stroke: '#111', 'stroke-width': 3 }, post);
+  el('path', { d: 'M-2.5 -40 v9 M3 -24 v12', stroke: '#111', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .5 }, post);
+  el('ellipse', { cx: 0, cy: -50, rx: 8, ry: 3.6, fill: '#ffe14d', stroke: '#111', 'stroke-width': 2.5 }, post);
+  el('circle', { cx: 0, cy: -50, r: 1.5, fill: '#111' }, post);
+  const lip = el('path', { d: 'M-10.5 0 a10.5 4 0 0 0 21 0', fill: 'none', stroke: '#111', 'stroke-width': 2.5, opacity: 0 }, g);
+  const st = { k, x, y, g, sh, hole, lip, post, dy: -340, sx: 1, sy: 1 };
+  st.apply = () => post.setAttribute('transform', `translate(0,${st.dy}) scale(${st.sx},${st.sy})`);
+  st.apply();
+  stakes.set(k, st); sortObjects();
+  return st;
+}
+async function dropStake(k, { mallet = true, quiet = false } = {}){
+  const st = makeStake(k);
+  if (!quiet) Snd.whoosh();
+  await tween(quiet ? 260 : 300, t => {
+    st.dy = -340 * (1 - t); st.apply();
+    st.sh.setAttribute('transform', `scale(${.3 + .7 * t})`); st.sh.setAttribute('opacity', .06 + .2 * t);
+  }, ease.in);
+  st.hole.setAttribute('opacity', 1); st.lip.setAttribute('opacity', 1); st.sh.setAttribute('opacity', 0);
+  Snd.thud(quiet ? .35 : 1); dust(st.x, st.y, quiet ? 4 : 8, quiet ? .7 : 1);
+  if (!quiet) shake(4);
+  await tween(150, t => { const s = Math.sin(Math.PI * t); st.sx = 1 + .25 * s; st.sy = 1 - .22 * s; st.apply(); }, ease.lin);
+  if (mallet) await malletHits(st);
+  else await tween(110, t => { st.dy = 10 * t; st.apply(); }, ease.out);
+}
+async function malletHits(st){
+  const m = el('g', { opacity: 0 }, Ly.fx);
+  el('rect', { x: -36, y: -2.5, width: 40, height: 5, fill: '#ffe14d', stroke: '#111', 'stroke-width': 2 }, m);
+  el('rect', { x: -43, y: -9, width: 26, height: 18, fill: '#c4b5fd', stroke: '#111', 'stroke-width': 3 }, m);
+  el('rect', { x: -43, y: -9, width: 5, height: 18, fill: '#111', opacity: .25 }, m);
+  const place = a => { const top = st.y - 50 + st.dy - 3; m.setAttribute('transform', `translate(${st.x + 42},${top - 12.6}) rotate(${a}) scale(1.4)`); };
+  place(60); await tween(120, t => { m.setAttribute('opacity', t); place(60 - 15 * t); }, ease.out);
+  for (let i = 0; i < 2; i++){
+    await tween(i ? 140 : 80, t => place(45 * (1 - t) + (i ? 45 * t : 45)), ease.out);   // levantar
+    await tween(90, t => place(45 * (1 - t)), ease.in);                                   // golpe
+    Snd.knock(); dust(st.x, st.y, 4, .6); shake(2);
+    const d0 = st.dy;
+    await tween(70, t => { st.dy = d0 + 5 * t; st.apply(); place(0); }, ease.out);
+  }
+  await tween(160, t => { m.setAttribute('opacity', 1 - t); place(-25 * t); }, ease.out);
+  m.remove();
+}
+async function pullStake(st){
+  st.hole.setAttribute('opacity', 0); st.lip.setAttribute('opacity', 0);
+  dust(st.x, st.y, 4, .6);
+  const d0 = st.dy;
+  await tween(300, t => { st.dy = d0 + (-340 - d0) * t; st.apply(); st.g.setAttribute('opacity', 1 - t * .6); }, ease.in);
+  st.g.remove();
+}
 
-        document.body.addEventListener('click', async () => {
-            if (Tone.context.state !== 'running') {
-                await Tone.start();
-            }
-        }, { once: true });
+/* ---------- Panda ---------- */
+const PANDA_SVG = `
+<ellipse class="p-shadow" cx="0" cy="0" rx="20" ry="6" fill="#111" opacity=".28"/>
+<g clip-path="url(#above)"><g class="p-lift"><g class="p-squash"><g class="p-breath"><g class="p-dir">
+  <ellipse cx="-11" cy="-8" rx="9" ry="7.5" fill="#111"/>
+  <ellipse cx="11" cy="-8" rx="9" ry="7.5" fill="#111"/>
+  <ellipse cx="0" cy="-25" rx="19" ry="18" fill="#fff" stroke="#111" stroke-width="3"/>
+  <ellipse cx="-17" cy="-27" rx="6.5" ry="11" fill="#111" transform="rotate(25 -17 -27)"/>
+  <ellipse cx="17" cy="-27" rx="6.5" ry="11" fill="#111" transform="rotate(-25 17 -27)"/>
+  <g class="p-head">
+    <circle cx="-16" cy="-67" r="8" fill="#111"/>
+    <circle cx="16" cy="-67" r="8" fill="#111"/>
+    <circle cx="0" cy="-51" r="21" fill="#fff" stroke="#111" stroke-width="3"/>
+    <g class="p-face">
+      <ellipse cx="-9" cy="-53" rx="6.5" ry="8.5" fill="#111" transform="rotate(30 -9 -53)"/>
+      <ellipse cx="9" cy="-53" rx="6.5" ry="8.5" fill="#111" transform="rotate(-30 9 -53)"/>
+      <g class="eyes-open">
+        <circle cx="-8" cy="-54" r="3.4" fill="#fff"/><circle cx="8" cy="-54" r="3.4" fill="#fff"/>
+        <circle class="pupil" cx="-7" cy="-54" r="1.8" fill="#111"/><circle class="pupil" cx="9" cy="-54" r="1.8" fill="#111"/>
+      </g>
+      <g class="eyes-happy" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M-11 -53 q3 -4.5 6 0"/><path d="M5 -53 q3 -4.5 6 0"/></g>
+      <g class="eyes-dizzy" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M-10.5 -56.5 l5 5 m0 -5 l-5 5"/><path d="M5.5 -56.5 l5 5 m0 -5 l-5 5"/></g>
+      <ellipse cx="0" cy="-44" rx="3.6" ry="2.6" fill="#111"/>
+      <path class="m-normal" d="M-4 -40 q2 2.6 4 0 q2 2.6 4 0" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse class="m-worried" cx="0" cy="-38.5" rx="2.6" ry="3" fill="#111"/>
+      <path class="m-happy" d="M-5.5 -41 q5.5 7 11 0 z" fill="#ff7ab8" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/>
+    </g>
+    <path class="sweat" d="M23 -66 q4.5 6.5 0 9 q-4.5 -2.5 0 -9z" fill="#6ee7f9" stroke="#111" stroke-width="1.6"/>
+  </g>
+</g></g></g></g></g>`;
 
-        let resizeTimeout;
-        window.addEventListener('resize', () => {
-            clearTimeout(resizeTimeout);
-            resizeTimeout = setTimeout(initGame, 250);
-        });
+const pa = { g: null, x: 0, y: 0, lift: 0, sx: 1, sy: 1, dir: 1, sh: 1, op: 1, mood: 'normal', blinkAt: 0, blinkEnd: 0 };
+function makePanda(k){
+  const g = el('g', { class: 'panda' }, Ly.obj);
+  g.innerHTML = PANDA_SVG;
+  pa.g = g; pa.E = {};
+  ['shadow', 'lift', 'squash', 'breath', 'dir', 'face'].forEach(n => pa.E[n] = g.querySelector('.p-' + n));
+  pa.E.sweat = g.querySelector('.sweat'); pa.E.eyes = g.querySelector('.eyes-open');
+  const p = P(k); Object.assign(pa, { x: p.x, y: p.y, lift: 0, sx: 1, sy: 1, dir: 1, sh: 1, op: 1 });
+  g._y = p.y + .5; sortObjects(); setMood('normal'); applyP();
+}
+function applyP(){
+  pa.g.setAttribute('transform', `translate(${pa.x},${pa.y}) scale(${PS})`);
+  pa.g.setAttribute('opacity', pa.op);
+  pa.E.lift.setAttribute('transform', `translate(0,${pa.lift})`);
+  pa.E.squash.setAttribute('transform', `scale(${pa.sx},${pa.sy})`);
+  pa.E.dir.setAttribute('transform', `scale(${pa.dir},1)`);
+  pa.E.shadow.setAttribute('transform', `scale(${pa.sh})`);
+}
+function setMood(m){
+  pa.mood = m;
+  const show = (sel, on) => pa.g.querySelectorAll(sel).forEach(e => e.style.display = on ? '' : 'none');
+  show('.eyes-open', m === 'normal' || m === 'worried');
+  show('.eyes-happy', m === 'happy'); show('.eyes-dizzy', m === 'dizzy');
+  show('.m-normal', m === 'normal'); show('.m-worried', m === 'worried' || m === 'dizzy'); show('.m-happy', m === 'happy');
+  show('.sweat', m === 'worried');
+  pa.g.querySelectorAll('.pupil').forEach(p => p.setAttribute('r', m === 'worried' ? 1.2 : 1.8));
+}
+// Animación continua: respirar, parpadear, temblar si está atrapado
+function idle(now){
+  if (pa.g && pa.g.isConnected){
+    const br = 1 + .028 * Math.sin(now / 380);
+    const tremble = pa.mood === 'worried' ? (Math.random() - .5) * 1.6 : 0;
+    pa.E.breath.setAttribute('transform', `translate(${tremble},0) scale(${2 - br},${br})`);
+    pa.E.face.setAttribute('transform', `translate(${pa.mood === 'worried' ? 3 * Math.sin(now / 260) : 2.5},0)`);
+    if (pa.mood === 'worried') pa.E.sweat.setAttribute('transform', `translate(0,${2 * Math.sin(now / 150)})`);
+    if (now > pa.blinkAt){ pa.blinkEnd = now + 130; pa.blinkAt = now + 1800 + Math.random() * 2800; }
+    pa.E.eyes.setAttribute('transform', now < pa.blinkEnd ? 'translate(0,-54) scale(1,.12) translate(0,54)' : '');
+  }
+  requestAnimationFrame(idle);
+}
+requestAnimationFrame(idle);
 
-        document.addEventListener('DOMContentLoaded', () => {
-            setupSounds();
-            initGame();
-        });
-    </script>
+async function hop(toK, { h = 24, dur = 340, sound = true } = {}){
+  const a = { x: pa.x, y: pa.y }, b = P(toK);
+  if (Math.abs(b.x - a.x) > 1) pa.dir = Math.sign(b.x - a.x);
+  pa.g._y = Math.max(a.y, b.y) + .5; sortObjects();
+  await tween(80, t => { pa.sy = 1 - .2 * t; pa.sx = 1 + .12 * t; applyP(); }, ease.out);       // agacharse
+  if (sound) Snd.hop();
+  await tween(dur, (e, t) => {
+    const s = Math.sin(Math.PI * t);
+    pa.x = a.x + (b.x - a.x) * e; pa.y = a.y + (b.y - a.y) * e; pa.lift = -h * s;
+    pa.sy = .8 + .2 * Math.min(1, t * 5) + .1 * s; pa.sx = 1.12 - .12 * Math.min(1, t * 5) - .06 * s; pa.sh = 1 - .45 * s; applyP();
+  }, ease.lin);
+  await tween(130, t => { const s = Math.sin(Math.PI * t); pa.sy = 1 - .18 * s; pa.sx = 1 + .12 * s; pa.lift = 0; applyP(); }, ease.lin); // aterrizar
+  pa.g._y = b.y + .5; sortObjects();
+}
+
+/* ---------- Turnos ---------- */
+async function onCell(k){
+  Snd.init();
+  if (busy || over) return;
+  if (blocked.has(k) || k === pos){ Snd.nope(); return; }
+  setBusy(true);
+  history.push({ pos, fence: k, trapped });
+  blocked.add(k); moves++;
+  refreshCells(); updateHUD();
+  await dropStake(k, { mallet: true });
+  await pandaTurn();
+  if (!over){ setBusy(false); refreshCells(); updateHUD(); }
+}
+async function pandaTurn(){
+  const ch = pandaChoose(B, blocked, pos, cfg.ai, Math.random);
+  if (!ch) return caught();
+  if (ch.trapped && !trapped){
+    trapped = true; setMood('worried'); Snd.trapped(); refreshCells(); updateHUD();
+    await wait(350);
+  }
+  pos = ch.k; refreshCells();
+  await hop(pos);
+  if (B.cells.get(pos).edge) await escaped();
+}
+async function undo(){
+  Snd.init();
+  if (busy || over || !history.length || undosLeft <= 0) return;
+  setBusy(true);
+  const h = history.pop(); undosLeft--; undosUsed++; moves--;
+  const st = stakes.get(h.fence); stakes.delete(h.fence); blocked.delete(h.fence);
+  Snd.undo();
+  const jobs = [pullStake(st)];
+  if (h.pos !== pos){ pos = h.pos; jobs.push(hop(pos, { sound: false, h: 16, dur: 280 })); }
+  trapped = h.trapped; setMood(trapped ? 'worried' : 'normal');
+  refreshCells(); updateHUD();
+  await Promise.all(jobs);
+  setBusy(false); refreshCells(); updateHUD();
+}
+
+async function escaped(){
+  over = true; updateHUD(); setMood('happy');
+  setNote('error', '🌊 ¡El panda ha llegado a la orilla y se tira al mar!');
+  const p = { x: pa.x, y: pa.y }, len = Math.hypot(p.x, p.y) || 1, ux = p.x / len, uy = p.y / len;
+  const tx = p.x + ux * S * 2.1, ty = p.y + uy * S * 2.1;
+  if (Math.abs(ux) > .1) pa.dir = Math.sign(ux);
+  await wait(150);
+  await tween(80, t => { pa.sy = 1 - .25 * t; pa.sx = 1 + .15 * t; applyP(); });
+  Snd.hop();
+  pa.g._y = 99999; sortObjects();
+  await tween(560, (e, t) => {
+    const s = Math.sin(Math.PI * t);
+    pa.x = p.x + (tx - p.x) * t; pa.y = p.y + (ty - p.y) * t; pa.lift = -50 * s - 8 * t;
+    pa.sy = 1.1; pa.sx = .92; pa.sh = (1 - .6 * s) * (1 - t); applyP();
+  }, ease.lin);
+  Snd.splash(); splash(tx, ty);
+  await tween(220, t => { pa.lift = -8 + 42 * t; pa.sy = 1; pa.sx = 1; applyP(); }, ease.out);   // se hunde: solo asoma la cabeza
+  let next = 0;
+  await tween(1500, (e, t) => {
+    pa.x = tx + ux * S * 1.8 * t; pa.y = ty + uy * S * 1.8 * t; pa.lift = 34 + 2.5 * Math.sin(t * 22); applyP();
+    if (t > next){ ripple(pa.x, pa.y); next += .22; }
+  }, ease.lin);
+  await tween(300, t => { pa.op = 1 - t; applyP(); });
+  Snd.lose();
+  showLose();
+}
+async function caught(){
+  over = true; updateHUD(); setMood('dizzy');
+  setNote('ok', '✅ ¡Panda rodeado! No le queda ninguna casilla libre.');
+  Snd.win();
+  await tween(220, t => { pa.sy = 1 - .15 * t; pa.sx = 1 + .1 * t; applyP(); });
+  // estrellitas de mareo
+  const hx = pa.x, hy = pa.y - 72 * PS, st = [];
+  for (let i = 0; i < 3; i++) st.push(el('polygon', { points: '0,-6 1.8,-1.8 6,-1.8 2.6,1 3.8,5.5 0,2.8 -3.8,5.5 -2.6,1 -6,-1.8 -1.8,-1.8', fill: '#ffe14d', stroke: '#111', 'stroke-width': 1.5 }, Ly.fx));
+  await tween(1400, (e, t) => st.forEach((s, i) => { const a = t * Math.PI * 4 + i * 2.09; s.setAttribute('transform', `translate(${hx + Math.cos(a) * 20},${hy + Math.sin(a) * 6})`); }), ease.lin);
+  st.forEach(s => s.remove());
+  showWin();
+}
+
+/* ---------- Niveles ---------- */
+async function startLevel(L, sameBoard = false){
+  closeModal();
+  if (!(sameBoard && layout && layout.L === L)) layout = genLayout(L);
+  cfg = levelCfg(L); B = makeBoard(layout.R);
+  prog.cur = L; saveProg();
+  blocked = new Set(); pos = key(0, 0); moves = 0; undosLeft = 3; undosUsed = 0; history = []; trapped = false; over = false;
+  setBusy(true);
+  drawBoard(); makePanda(pos); refreshCells(); updateHUD();
+  setNote('info', L === 1 ? '💡 Pulsa una casilla para clavar un poste. Después, el panda salta una casilla hacia la orilla.' : `💡 Nivel ${L}: ${levelHint(L)}`);
+  const fs = layout.fences.slice().sort((a, b) => P(a).y - P(b).y);
+  await Promise.all(fs.map((k, i) => wait(i * 55).then(() => dropStake(k, { mallet: false, quiet: true }))));
+  fs.forEach(k => blocked.add(k));
+  setBusy(false); refreshCells(); updateHUD();
+}
+function levelHint(L){
+  if (L === 2) return 'el panda ya duda menos: casi siempre va por el camino más corto.';
+  if (L === 3) return 'ahora el panda elige la ruta con más salidas. ¡Piensa antes de clavar!';
+  if (L === 5) return 'la isla crece. Más espacio para ti… y para el panda.';
+  return L > 5 ? 'menos postes de salida y un panda muy listo.' : 'el panda no se despista nunca.';
+}
+function stars(){
+  return [true, moves <= layout.par, undosUsed === 0];
+}
+
+/* ---------- Interfaz ---------- */
+function setBusy(b){ busy = b; svg.classList.toggle('busy', b); updateHUD(); }
+function setNote(type, text){ const n = $('#note'); n.className = 'note ' + type; n.textContent = text; }
+function updateHUD(){
+  if (!layout) return;
+  $('#lvlTag').textContent = 'Nivel ' + layout.L;
+  $('#movesPill').textContent = `🪵 Postes ${moves} · par ${layout.par}`;
+  $('#movesPill').className = 'pill' + (moves > layout.par ? ' pink' : '');
+  $('#trapPill').classList.toggle('hidden', !trapped || over);
+  $('#undoN').textContent = undosLeft;
+  $('#undoBtn').disabled = busy || over || !history.length || undosLeft <= 0;
+  $('#routeBtn').classList.toggle('on', !!prog.route);
+  $('#routeBtn').setAttribute('aria-pressed', !!prog.route);
+  $('#muteBtn').textContent = Snd.muted ? '🔇' : '🔊';
+  $('#starTotal').textContent = '⭐ ' + totalStars();
+  $('#bestPill').textContent = '🏆 Nivel ' + prog.max;
+  if (trapped && !over) setNote('warn', '⚠️ ¡El panda ya no puede llegar al mar! Rodéalo del todo para atraparlo.');
+  drawRoute();
+}
+function drawRoute(){
+  Ly.marks.innerHTML = '';
+  if (!prog.route || busy || over || trapped || !B) return;
+  const zero = () => 0; let p = pos;
+  for (let i = 0; i < 20; i++){
+    const ch = pandaChoose(B, blocked, p, { smart: true }, zero);
+    if (!ch || ch.trapped) break;
+    const a = P(p), b = P(ch.k), ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90;
+    const g = el('g', { class: 'paw', transform: `translate(${b.x},${b.y}) rotate(${ang})` }, Ly.marks);
+    el('ellipse', { cx: 0, cy: 3, rx: 6, ry: 5 }, g);
+    [[-6, -4], [-2, -7.5], [2, -7.5], [6, -4]].forEach(([x, y]) => el('circle', { cx: x, cy: y, r: 2.2 }, g));
+    p = ch.k;
+    if (B.cells.get(p).edge) break;
+  }
+}
+
+function openModal(html){ $('#modal').innerHTML = html; $('#modalBack').classList.remove('hidden'); const b = $('#modal .btn'); if (b) b.focus(); }
+function closeModal(){ $('#modalBack').classList.add('hidden'); }
+
+function showWin(){
+  const L = layout.L, s = stars(), n = s.filter(Boolean).length;
+  prog.stars[L] = Math.max(prog.stars[L] || 0, n);
+  prog.max = Math.max(prog.max, L + 1); saveProg(); updateHUD();
+  const li = (ok, txt) => `<li>${ok ? '✅' : '❌'} ${txt}</li>`;
+  openModal(`<h2>🎉 ¡Panda atrapado!</h2>
+    <p>Nivel ${L} superado con <b>${moves}</b> postes.</p>
+    <div class="stars">${[0, 1, 2].map(i => `<div class="star" id="st${i}">★</div>`).join('')}</div>
+    <ul class="crit">${li(true, 'Atrapar al panda')}${li(s[1], `Usar como mucho ${layout.par} postes (par)`)}${li(s[2], 'Sin deshacer')}</ul>
+    <div class="row"><button class="btn primary lg" data-act="next">Siguiente nivel ➔</button><button class="btn" data-act="retry">⟲ Repetir</button><button class="btn" data-act="levels">🗺 Niveles</button></div>`);
+  s.forEach((ok, i) => { if (ok) setTimeout(() => { $('#st' + i).classList.add('on'); Snd.star(i); }, 350 + i * 300); });
+}
+function showLose(){
+  openModal(`<h2>🌊 ¡Se ha escapado!</h2>
+    <p>El panda ha llegado a la orilla en el nivel ${layout.L}. Truco: fíjate en su <b>ruta más corta</b> (botón 👣) y córtala lejos de él, no justo delante.</p>
+    <div class="row" style="margin-top:16px"><button class="btn primary lg" data-act="retry">⟲ Reintentar</button><button class="btn" data-act="new">🎲 Otro tablero</button><button class="btn" data-act="levels">🗺 Niveles</button></div>`);
+}
+function showLevels(){
+  const btns = [];
+  const top = Math.max(prog.max + 2, 12);
+  for (let L = 1; L <= top; L++){
+    const open = L <= prog.max, s = prog.stars[L] || 0;
+    btns.push(`<button class="btn${L === (layout && layout.L) ? ' cur' : ''}" data-lv="${L}" ${open ? '' : 'disabled'}>${open ? L : '🔒'}<small>${open ? '★'.repeat(s) + '☆'.repeat(3 - s) : ''}</small></button>`);
+  }
+  openModal(`<h2>🗺 Niveles</h2><p>Tienes <b>${totalStars()}</b> ⭐. Repite niveles para conseguir las tres estrellas.</p>
+    <div class="lvgrid">${btns.join('')}</div>
+    <div class="row"><div class="spacer"></div><button class="btn" data-act="close">✕ Cerrar</button></div>`);
+}
+
+$('#modal').addEventListener('click', e => {
+  Snd.init();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.lv) return startLevel(+b.dataset.lv);
+  const a = b.dataset.act;
+  if (a === 'next') startLevel(layout.L + 1);
+  else if (a === 'retry') startLevel(layout.L, true);
+  else if (a === 'new') startLevel(layout.L);
+  else if (a === 'levels') showLevels();
+  else if (a === 'close') closeModal();
+});
+$('#modalBack').addEventListener('click', e => { if (e.target.id === 'modalBack' && !over) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !over) closeModal();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); }
+});
+$('#undoBtn').addEventListener('click', undo);
+$('#routeBtn').addEventListener('click', () => { prog.route = !prog.route; saveProg(); updateHUD(); });
+$('#levelsBtn').addEventListener('click', () => { Snd.init(); showLevels(); });
+$('#muteBtn').addEventListener('click', () => { Snd.init(); Snd.muted = !Snd.muted; prog.muted = Snd.muted; saveProg(); updateHUD(); });
+
+startLevel(Math.min(prog.cur || 1, prog.max));
+</script>
 </body>
 </html>
-
